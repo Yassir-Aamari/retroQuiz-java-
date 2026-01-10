@@ -1,5 +1,7 @@
 package com.example.retroquiz.service;
 
+import com.example.retroquiz.dao.PlayerAnswerDAO;
+import com.example.retroquiz.dao.QuestionDAO;
 import com.example.retroquiz.model.Question;
 import com.example.retroquiz.repository.CloudDatabaseConnection;
 
@@ -18,6 +20,9 @@ import java.util.List;
  */
 public class QuizService {
 
+    private final QuestionDAO questionDAO = new QuestionDAO();
+    private final PlayerAnswerDAO playerAnswerDAO = new PlayerAnswerDAO();
+
     /**
      * Load a specified number of random questions from the database.
      * Questions will not repeat within the same quiz session.
@@ -28,48 +33,15 @@ public class QuizService {
      * @return List of random questions
      */
     public List<Question> loadRandomQuestions(int count) {
-        List<Question> questions = new ArrayList<>();
-        String sql = "SELECT * FROM questions ORDER BY RANDOM() LIMIT " + count;
+        List<Question> questions = questionDAO.getRandom(count);
 
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null) {
-            System.out.println("⚠️ Database unavailable. Using hardcoded questions (OFFLINE MODE).");
-            return QuestionBank.getHardcodedQuestions(count);
-        }
-
-        try (Statement stmt = conn.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
-
-            while (rs.next()) {
-                Question question = new Question(
-                        rs.getInt("id"),
-                        rs.getString("question"),
-                        rs.getString("optionA"),
-                        rs.getString("optionB"),
-                        rs.getString("optionC"),
-                        rs.getString("optionD"),
-                        rs.getString("correct_option").charAt(0),
-                        rs.getString("category"),
-                        rs.getString("difficulty"));
-                questions.add(question);
-            }
-
-            System.out.println("✅ Loaded " + questions.size() + " questions from database.");
-
-        } catch (SQLException e) {
-            System.out.println("⚠️ Database error. Using hardcoded questions (OFFLINE MODE).");
-            System.err.println("Error details: " + e.getMessage());
-            return QuestionBank.getHardcodedQuestions(count);
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
-
-        // If no questions loaded from database, use hardcoded
+        // If no questions loaded from database (or DB unavailable), use hardcoded
         if (questions.isEmpty()) {
-            System.out.println("⚠️ No questions in database. Using hardcoded questions (OFFLINE MODE).");
+            System.out.println("⚠️ No questions in database or DB unavailable. Using hardcoded questions (OFFLINE MODE).");
             return QuestionBank.getHardcodedQuestions(count);
         }
 
+        System.out.println("✅ Loaded " + questions.size() + " questions from database.");
         return questions;
     }
 
@@ -81,39 +53,7 @@ public class QuizService {
      * @return List of questions from the category
      */
     public List<Question> loadQuestionsByCategory(String category, int count) {
-        List<Question> questions = new ArrayList<>();
-        String sql = "SELECT TOP " + count + " * FROM questions WHERE category = ? ORDER BY NEWID()";
-
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return questions;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, category);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    Question question = new Question(
-                            rs.getInt("id"),
-                            rs.getString("question"),
-                            rs.getString("optionA"),
-                            rs.getString("optionB"),
-                            rs.getString("optionC"),
-                            rs.getString("optionD"),
-                            rs.getString("correct_option").charAt(0),
-                            rs.getString("category"),
-                            rs.getString("difficulty"));
-                    questions.add(question);
-                }
-            }
-
-        } catch (SQLException e) {
-            System.err.println("Error loading questions by category: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
-
-        return questions;
+        return questionDAO.getByCategory(category, count);
     }
 
     /**
@@ -150,36 +90,7 @@ public class QuizService {
     public void recordAnswer(int sessionId, int playerId, int questionId,
             Character selectedOption, boolean isCorrect,
             int timeTaken, int pointsEarned) {
-        String sql = "INSERT INTO player_answers (session_id, player_id, question_id, " +
-                "selected_option, is_correct, time_taken, points_earned) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?)";
-
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, sessionId);
-            stmt.setInt(2, playerId);
-            stmt.setInt(3, questionId);
-
-            if (selectedOption != null) {
-                stmt.setString(4, String.valueOf(selectedOption));
-            } else {
-                stmt.setNull(4, Types.CHAR);
-            }
-
-            stmt.setBoolean(5, isCorrect);
-            stmt.setInt(6, timeTaken);
-            stmt.setInt(7, pointsEarned);
-
-            stmt.executeUpdate();
-
-        } catch (SQLException e) {
-            System.err.println("Error recording answer: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
+        playerAnswerDAO.create(sessionId, playerId, questionId, selectedOption, isCorrect, timeTaken, pointsEarned);
     }
 
     /**
@@ -189,25 +100,7 @@ public class QuizService {
      * @return Total question count
      */
     public int getTotalQuestionCount() {
-        String sql = "SELECT COUNT(*) as total FROM questions";
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return 0;
-
-        try (Statement stmt = conn.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
-
-            if (rs.next()) {
-                return rs.getInt("total");
-            }
-
-        } catch (SQLException e) {
-            System.err.println("Error counting questions: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
-
-        return 0;
+        return questionDAO.getCount();
     }
 
     /**
@@ -216,28 +109,9 @@ public class QuizService {
      * @return List of unique category names
      */
     public List<String> getCategories() {
-        List<String> categories = new ArrayList<>();
-        String sql = "SELECT DISTINCT category FROM questions WHERE category IS NOT NULL ORDER BY category";
-
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return categories;
-
-        try (Statement stmt = conn.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
-
-            while (rs.next()) {
-                categories.add(rs.getString("category"));
-            }
-
-        } catch (SQLException e) {
-            System.err.println("Error loading categories: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
-
-        return categories;
+        return questionDAO.getAllCategories();
     }
+
     /**
      * Add a new question to the database.
      * 
@@ -254,35 +128,90 @@ public class QuizService {
     public boolean addQuestion(String question, String optionA, String optionB,
             String optionC, String optionD, char correctOption,
             String category, String difficulty) {
-        String sql = "INSERT INTO questions (question, optionA, optionB, optionC, optionD, correct_option, category, difficulty) "
-                +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        return questionDAO.create(question, optionA, optionB, optionC, optionD, correctOption, category, difficulty);
+    }
 
+    // --- Admin CRUD Operations for Questions ---
+
+    /**
+     * Get all questions from the database.
+     * 
+     * @return List of all questions
+     */
+    public List<Question> getAllQuestions() {
+        return questionDAO.getAll();
+    }
+
+    /**
+     * Update an existing question in the database.
+     * 
+     * @param id            Question ID to update
+     * @param question      Updated question text
+     * @param optionA       Updated option A
+     * @param optionB       Updated option B
+     * @param optionC       Updated option C
+     * @param optionD       Updated option D
+     * @param correctOption Updated correct option
+     * @param category      Updated category
+     * @param difficulty    Updated difficulty
+     * @return true if successful, false otherwise
+     */
+    public boolean updateQuestion(int id, String question, String optionA, String optionB,
+            String optionC, String optionD, char correctOption,
+            String category, String difficulty) {
+        return questionDAO.update(id, question, optionA, optionB, optionC, optionD, correctOption, category, difficulty);
+    }
+
+    /**
+     * Delete a question from the database.
+     * Also deletes related player_answers to avoid foreign key constraint
+     * violations.
+     * 
+     * @param id Question ID to delete
+     * @return true if successful, false otherwise
+     */
+    public boolean deleteQuestion(int id) {
         Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null) {
-            System.err.println("❌ Database unavailable. Cannot add question.");
+        if (conn == null)
             return false;
-        }
 
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, question);
-            stmt.setString(2, optionA);
-            stmt.setString(3, optionB);
-            stmt.setString(4, optionC);
-            stmt.setString(5, optionD);
-            stmt.setString(6, String.valueOf(Character.toUpperCase(correctOption)));
-            stmt.setString(7, category);
-            stmt.setString(8, difficulty);
+        try {
+            // Start transaction
+            conn.setAutoCommit(false);
 
-            int rowsAffected = stmt.executeUpdate();
-            return rowsAffected > 0;
+            // First, delete related player_answers
+            playerAnswerDAO.deleteByQuestionId(id, conn);
+
+            // Then delete the question
+            String deleteQuestionSql = "DELETE FROM questions WHERE id = ?";
+            try (PreparedStatement stmt = conn.prepareStatement(deleteQuestionSql)) {
+                stmt.setInt(1, id);
+                int rowsAffected = stmt.executeUpdate();
+
+                if (rowsAffected > 0) {
+                    conn.commit();
+                    return true;
+                } else {
+                    conn.rollback();
+                    return false;
+                }
+            }
 
         } catch (SQLException e) {
-            System.err.println("❌ Error adding question: " + e.getMessage());
-            e.printStackTrace();
+            try {
+                conn.rollback();
+            } catch (SQLException ex) {
+                System.err.println("Error rolling back transaction: " + ex.getMessage());
+            }
+            System.err.println("Error deleting question: " + e.getMessage());
             return false;
         } finally {
-            CloudDatabaseConnection.closeConnection(conn);
+            try {
+                conn.setAutoCommit(true);
+                CloudDatabaseConnection.closeConnection(conn);
+            } catch (SQLException e) {
+                System.err.println("Error resetting auto-commit: " + e.getMessage());
+            }
         }
     }
 }

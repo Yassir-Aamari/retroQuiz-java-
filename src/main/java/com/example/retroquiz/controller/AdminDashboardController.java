@@ -50,16 +50,24 @@ public class AdminDashboardController implements Initializable {
     }
 
     @FXML
-    private void handleCreateQuiz(ActionEvent event) {
+    private void handleManageQuestions(ActionEvent event) {
         try {
-            HelloApplication.setScene("create_quiz.fxml");
+            HelloApplication.setScene("question_management.fxml");
         } catch (IOException e) {
-            System.err.println("Failed to load create_quiz.fxml");
+            System.err.println("Failed to load question_management.fxml");
             e.printStackTrace();
         }
     }
 
-
+    @FXML
+    private void handleManageUsers(ActionEvent event) {
+        try {
+            HelloApplication.setScene("user_management.fxml");
+        } catch (IOException e) {
+            System.err.println("Failed to load user_management.fxml");
+            e.printStackTrace();
+        }
+    }
 
     @FXML
     private void handleViewLeaderboard(ActionEvent event) {

@@ -24,7 +24,8 @@
         <Label text="Manage Quizzes and View Scores" style="-fx-text-fill: white; -fx-font-size: 18px;" />
 
         <VBox alignment="CENTER" spacing="15.0">
-            <Button text="CREATE NEW QUESTIONS" styleClass="neon-button, cyan" onAction="#handleCreateQuiz"/>
+            <Button text="MANAGE QUESTIONS" styleClass="neon-button, cyan" onAction="#handleManageQuestions"/>
+            <Button text="MANAGE USERS" styleClass="neon-button, yellow" onAction="#handleManageUsers"/>
 
         </VBox>
 

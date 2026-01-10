@@ -2,10 +2,15 @@
 
 package com.example.retroquiz.service;
 
+import com.example.retroquiz.dao.PlayerDAO;
+import com.example.retroquiz.dao.UserDAO;
 import com.example.retroquiz.repository.*;
 import java.sql.*;
 
 public class UserService {
+
+    private final UserDAO userDAO = new UserDAO();
+    private final PlayerDAO playerDAO = new PlayerDAO();
 
     // ... (isValidTournamentCode remains the same)
     public boolean isValidTournamentCode(String code) {
@@ -14,77 +19,33 @@ public class UserService {
     }
 
     public boolean loginUser(String username, String password) {
-        // Query to select the stored password (password_hash in the database)
-        // CHANGED: Query 'users' table for credentials
-        String sql = "SELECT password_hash FROM users WHERE username = ?";
-        Connection conn = CloudDatabaseConnection.getConnection();
-
-        if (conn == null)
-            return false;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, username);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    String storedPassword = rs.getString("password_hash");
-                    // Compare the retrieved hash/password with the input password
-                    return storedPassword != null && storedPassword.equals(password);
-                }
-            }
-            return false; // User not found
-
-        } catch (SQLException e) {
-            System.err.println("SQL Error during login: " + e.getMessage());
-            return false;
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
+        String storedPassword = userDAO.getPasswordHashByUsername(username);
+        return storedPassword != null && storedPassword.equals(password);
     }
 
     public boolean registerUser(String username, String password) {
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null) return false;
-
-        String insertPlayerSql = "INSERT INTO players (username) VALUES (?) ON CONFLICT (username) DO NOTHING";
-        String insertUserSql = "INSERT INTO users (username, password_hash) VALUES (?, ?)";
-
-        try {
-            conn.setAutoCommit(false); // Start transaction
-
-            // 1. Create Player Entry (for stats)
-            try (PreparedStatement stmtPlayer = conn.prepareStatement(insertPlayerSql)) {
-                stmtPlayer.setString(1, username);
-                stmtPlayer.executeUpdate();
-            }
-
-            // 2. Create User Entry (for auth)
-            try (PreparedStatement stmtUser = conn.prepareStatement(insertUserSql)) {
-                stmtUser.setString(1, username);
-                stmtUser.setString(2, password);
-                stmtUser.executeUpdate();
-            }
-
-            conn.commit(); // Commit transaction
+        // We use the DAOs to create both user and player entries.
+        // Note: Currently DAOs manage their own connections, so this is not fully atomic
+        // but it follows the requested DAO pattern and is consistent with the rest of the app.
+        
+        if (userDAO.create(username, password)) {
+            // If user created, ensure player exists (ignoring failure if already exists)
+            playerDAO.create(username, false);
             return true;
-
-        } catch (SQLException e) {
-            System.err.println("SQL Error during registration: " + e.getMessage());
-            try {
-                conn.rollback(); // Rollback on error
-            } catch (SQLException rollbackEx) {
-                System.err.println("Error during rollback: " + rollbackEx.getMessage());
-            }
-            return false;
-        } finally {
-            try {
-                conn.setAutoCommit(true); // Reset auto-commit
-            } catch (SQLException e) {
-                e.printStackTrace();
-            }
-            CloudDatabaseConnection.closeConnection(conn);
         }
+        return false;
     }
-    // ... (The rest of the file, including the optional userExists helper, would be
-    // compatible)
+    // --- Admin CRUD Operations ---
+
+    public java.util.List<String> getAllUsers() {
+        return userDAO.getAllUsernames();
+    }
+
+    public boolean deleteUser(String username) {
+        return userDAO.delete(username);
+    }
+
+    public boolean updateUser(String currentUsername, String newUsername, String newPassword) {
+        return userDAO.update(currentUsername, newUsername, newPassword);
+    }
 }

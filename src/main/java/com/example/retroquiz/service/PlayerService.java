@@ -1,5 +1,6 @@
 package com.example.retroquiz.service;
 
+import com.example.retroquiz.dao.PlayerDAO;
 import com.example.retroquiz.model.*;
 import com.example.retroquiz.repository.*;
 import java.sql.*;
@@ -16,6 +17,8 @@ import java.util.List;
  */
 public class PlayerService {
 
+    private final PlayerDAO playerDAO = new PlayerDAO();
+
     /**
      * Load a player from the database by ID.
      * 
@@ -25,34 +28,7 @@ public class PlayerService {
      * @return Player object, or null if not found
      */
     public Player getPlayerById(int playerId) {
-        String sql = "SELECT * FROM players WHERE id = ?";
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return null;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, playerId);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return new Player(
-                            rs.getInt("id"),
-                            rs.getString("username"),
-                            rs.getInt("total_points"),
-                            rs.getInt("games_played"),
-                            rs.getInt("correct_answers"),
-                            rs.getInt("wrong_answers"),
-                            rs.getInt("no_answers"));
-                }
-            }
-
-        } catch (SQLException e) {
-            System.err.println("Error loading player: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
-
-        return null;
+        return playerDAO.getById(playerId);
     }
 
     /**
@@ -62,34 +38,7 @@ public class PlayerService {
      * @return Player object, or null if not found
      */
     public Player getPlayerByUsername(String username) {
-        String sql = "SELECT * FROM players WHERE username = ?";
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return null;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, username);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return new Player(
-                            rs.getInt("id"),
-                            rs.getString("username"),
-                            rs.getInt("total_points"),
-                            rs.getInt("games_played"),
-                            rs.getInt("correct_answers"),
-                            rs.getInt("wrong_answers"),
-                            rs.getInt("no_answers"));
-                }
-            }
-
-        } catch (SQLException e) {
-            System.err.println("Error loading player by username: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
-
-        return null;
+        return playerDAO.getByUsername(username);
     }
 
     /**
@@ -102,35 +51,11 @@ public class PlayerService {
     public Player createPlayer(String username, boolean isGuest) {
         // Ensure schema
         ensureSchema();
-
-        String sql = "INSERT INTO players (username, total_points, games_played, is_guest) VALUES (?, 0, 0, ?)";
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return null;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            stmt.setString(1, username);
-            stmt.setBoolean(2, isGuest);
-
-            int rowsAffected = stmt.executeUpdate();
-            if (rowsAffected > 0) {
-                try (ResultSet generatedKeys = stmt.getGeneratedKeys()) {
-                    if (generatedKeys.next()) {
-                        int playerId = generatedKeys.getInt(1);
-                        System.out.println(
-                                "Created new player: " + username + " (ID: " + playerId + ", Guest: " + isGuest + ")");
-                        return new Player(playerId, username);
-                    }
-                }
-            }
-
-        } catch (SQLException e) {
-            System.err.println("Error creating player: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
+        Player player = playerDAO.create(username, isGuest);
+        if (player != null) {
+            System.out.println("Created new player: " + username + " (ID: " + player.getId() + ", Guest: " + isGuest + ")");
         }
-
-        return null;
+        return player;
     }
 
     public Player createPlayer(String username) {
@@ -145,37 +70,8 @@ public class PlayerService {
      * @param player Player object with updated stats
      */
     public void updatePlayerStats(Player player) {
-        String sql = "UPDATE players SET " +
-                "total_points = ?, " +
-                "games_played = ?, " +
-                "correct_answers = ?, " +
-                "wrong_answers = ?, " +
-                "no_answers = ?, " +
-                "last_played = CURRENT_TIMESTAMP " +
-                "WHERE id = ?";
-
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, player.getTotalPoints());
-            stmt.setInt(2, player.getGamesPlayed());
-            stmt.setInt(3, player.getCorrectAnswers());
-            stmt.setInt(4, player.getWrongAnswers());
-            stmt.setInt(5, player.getNoAnswers());
-            stmt.setInt(6, player.getId());
-
-            int rowsAffected = stmt.executeUpdate();
-            if (rowsAffected > 0) {
-                System.out.println("Updated stats for player: " + player.getUsername());
-            }
-
-        } catch (SQLException e) {
-            System.err.println("Error updating player stats: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
+        playerDAO.updateStats(player);
+        System.out.println("Updated stats for player: " + player.getUsername());
     }
 
     /**
@@ -185,21 +81,7 @@ public class PlayerService {
      * @param points   Points to add (can be negative)
      */
     public void addPoints(int playerId, int points) {
-        String sql = "UPDATE players SET total_points = total_points + ? WHERE id = ?";
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, points);
-            stmt.setInt(2, playerId);
-            stmt.executeUpdate();
-
-        } catch (SQLException e) {
-            System.err.println("Error adding points: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
+        playerDAO.addPoints(playerId, points);
     }
 
     /**
@@ -209,38 +91,8 @@ public class PlayerService {
      * @return List of top players ordered by total points
      */
     public List<Player> getTopPlayers(int limit) {
-        List<Player> players = new ArrayList<>();
-        // Fixed: Use LIMIT instead of TOP (PostgreSQL syntax)
-        // Added: Filter out guests
-        String sql = "SELECT * FROM players WHERE is_guest = FALSE ORDER BY total_points DESC LIMIT " + limit;
-
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return players;
-
-        try (Statement stmt = conn.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
-
-            while (rs.next()) {
-                Player player = new Player(
-                        rs.getInt("id"),
-                        rs.getString("username"),
-                        rs.getInt("total_points"),
-                        rs.getInt("games_played"),
-                        rs.getInt("correct_answers"),
-                        rs.getInt("wrong_answers"),
-                        rs.getInt("no_answers"));
-                players.add(player);
-            }
-
-            System.out.println("Loaded " + players.size() + " top players for leaderboard.");
-
-        } catch (SQLException e) {
-            System.err.println("Error loading top players: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
-
+        List<Player> players = playerDAO.getTopPlayers(limit);
+        System.out.println("Loaded " + players.size() + " top players for leaderboard.");
         return players;
     }
 
@@ -277,27 +129,7 @@ public class PlayerService {
      * @return true if exists, false otherwise
      */
     public boolean usernameExists(String username) {
-        String sql = "SELECT COUNT(*) as count FROM players WHERE username = ?";
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return false;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, username);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt("count") > 0;
-                }
-            }
-
-        } catch (SQLException e) {
-            System.err.println("Error checking username: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
-
-        return false;
+        return playerDAO.existsByUsername(username);
     }
 
     /**
@@ -307,28 +139,6 @@ public class PlayerService {
      * @return Player's rank (1 = highest), or -1 if not found
      */
     public int getPlayerRank(int playerId) {
-        String sql = "SELECT COUNT(*) + 1 as rank FROM players " +
-                "WHERE total_points > (SELECT total_points FROM players WHERE id = ?)";
-
-        Connection conn = CloudDatabaseConnection.getConnection();
-        if (conn == null)
-            return -1;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, playerId);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt("rank");
-                }
-            }
-
-        } catch (SQLException e) {
-            System.err.println("Error getting player rank: " + e.getMessage());
-        } finally {
-            CloudDatabaseConnection.closeConnection(conn);
-        }
-
-        return -1;
+        return playerDAO.getRank(playerId);
     }
 }

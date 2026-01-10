@@ -304,21 +304,25 @@
 }
 
 .table-view .column-header-background {
-    -fx-background-color: rgba(0, 0, 0, 0.9);
+    -fx-background-color: rgba(0, 0, 0, 0.7);
+    -fx-border-width: 0 0 2px 0;
+    -fx-border-color: #00ffff;
 }
 
-.table-view .column-header {
-    -fx-background-color: transparent;
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: rgba(0, 0, 0, 0.7);
     -fx-border-color: #00ffff;
-    -fx-border-width: 0 0 2 0;
+    -fx-border-width: 0 0 2px 0;
+    -fx-size: 35px;
+    -fx-border-radius: 0px;
 }
 
 .table-view .column-header .label {
     -fx-text-fill: #00ffff;
-    -fx-font-family: "Arial";
-    -fx-font-size: 14px;
+    -fx-font-family: "Courier New";
     -fx-font-weight: bold;
-    -fx-alignment: center;
+    -fx-alignment: center-left;
 }
 
 .table-view .table-cell {
@@ -389,4 +393,111 @@
 
 .table-view .scroll-bar:horizontal .thumb:hover {
     -fx-background-color: #ffff00;
+}
+
+/* TableView Scrollbar Increment/Decrement Buttons */
+.table-view .scroll-bar .increment-button,
+.table-view .scroll-bar .decrement-button {
+    -fx-background-color: rgba(0, 0, 0, 0.7);
+    -fx-border-color: rgba(0, 255, 255, 0.5);
+    -fx-padding: 0;
+}
+
+.table-view .scroll-bar .increment-button:hover,
+.table-view .scroll-bar .decrement-button:hover {
+    -fx-background-color: rgba(0, 255, 255, 0.2);
+}
+
+.table-view .scroll-bar .increment-arrow,
+.table-view .scroll-bar .decrement-arrow {
+    -fx-background-color: #00ffff;
+    -fx-shape: null;
+}
+
+/* TableView Corner - where scrollbars meet */
+.table-view .corner {
+    -fx-background-color: rgba(0, 0, 0, 0.5);
+}
+
+/* Dark Panel Container for Management Screens */
+.dark-panel {
+    -fx-background-color: rgba(0, 0, 0, 0.85);
+    -fx-border-color: #00ffff;
+    -fx-border-width: 3px;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 255, 255, 0.6), 20, 0.5, 0, 0);
+    -fx-padding: 20px;
+}
+
+/* TextArea Styling */
+.text-area {
+    -fx-background-color: rgba(0, 0, 0, 0.7);
+    -fx-text-fill: #00ffff;
+    -fx-font-family: 'Courier New', monospace;
+    -fx-font-size: 14px;
+    -fx-border-color: #00ffff;
+    -fx-border-width: 2px;
+    -fx-border-radius: 5px;
+    -fx-background-radius: 5px;
+    -fx-prompt-text-fill: rgba(0, 255, 255, 0.5);
+}
+
+.text-area .content {
+    -fx-background-color: rgba(0, 0, 0, 0.7);
+}
+
+.text-area:focused {
+    -fx-border-color: #ffff00;
+    -fx-effect: dropshadow(three-pass-box, rgba(255, 255, 0, 0.6), 10, 0.5, 0, 0);
+}
+
+/* Scrollbar Styling - Remove White Scrollbars */
+.scroll-bar {
+    -fx-background-color: rgba(0, 0, 0, 0.5);
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: rgba(0, 255, 255, 0.6);
+    -fx-background-radius: 5px;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: rgba(0, 255, 255, 0.8);
+}
+
+.scroll-bar .thumb:pressed {
+    -fx-background-color: rgba(255, 255, 0, 0.8);
+}
+
+.scroll-bar .track {
+    -fx-background-color: rgba(0, 0, 0, 0.7);
+    -fx-border-color: rgba(0, 255, 255, 0.3);
+    -fx-border-width: 1px;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: rgba(0, 0, 0, 0.7);
+    -fx-border-color: rgba(0, 255, 255, 0.5);
+}
+
+.scroll-bar .increment-button:hover,
+.scroll-bar .decrement-button:hover {
+    -fx-background-color: rgba(0, 255, 255, 0.2);
+}
+
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-background-color: #00ffff;
+}
+
+/* Vertical Scrollbar */
+.scroll-bar:vertical .thumb {
+    -fx-background-color: rgba(0, 255, 255, 0.6);
+}
+
+/* Horizontal Scrollbar */
+.scroll-bar:horizontal .thumb {
+    -fx-background-color: rgba(0, 255, 255, 0.6);
 }
